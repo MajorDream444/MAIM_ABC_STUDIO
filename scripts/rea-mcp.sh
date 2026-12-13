@@ -17,6 +17,13 @@ if CLI="$(rea_find_cli)"; then
   exec "$NODE" "$CLI" mcp
 fi
 
+NODE_DIR="$(dirname "$NODE")"
+export PATH="$NODE_DIR:$PATH"
+if [ -x "$NODE_DIR/npx" ]; then NPX="$NODE_DIR/npx"
+elif command -v npx >/dev/null 2>&1; then NPX="$(command -v npx)"
+else
+  echo "[rea-mcp] permanent rea not found and no npx available; install with: npm i -g rea-agents@${PIN}" >&2
+  exit 1
+fi
 echo "[rea-mcp] permanent rea not found; using npx rea-agents@${PIN} with $NODE" >&2
-export PATH="$(dirname "$NODE"):$PATH"
-exec "$(dirname "$NODE")/npx" -y "rea-agents@${PIN}" mcp
+exec "$NPX" -y "rea-agents@${PIN}" mcp

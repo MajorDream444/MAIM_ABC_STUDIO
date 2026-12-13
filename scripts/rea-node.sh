@@ -15,19 +15,24 @@ rea_node_ok() {
 }
 
 # Prints the path of the first supported node binary.
+# REA_NODE, when set and supported, always wins; otherwise the newest supported version is chosen.
+# Paths may contain spaces: candidates are kept as "version<TAB>path" lines and never word-split.
 rea_pick_node() {
   local c v
+  if [ -n "${REA_NODE:-}" ] && [ -x "$REA_NODE" ]; then
+    v="$("$REA_NODE" -v 2>/dev/null)" && rea_node_ok "$v" && { printf '%s\n' "$REA_NODE"; return 0; }
+  fi
   local candidates=()
-  [ -n "${REA_NODE:-}" ] && candidates+=("$REA_NODE")
   command -v node >/dev/null 2>&1 && candidates+=("$(command -v node)")
   for c in "$HOME"/.nvm/versions/node/*/bin/node /opt/homebrew/bin/node /usr/local/bin/node /opt/node*/bin/node; do
     [ -x "$c" ] && candidates+=("$c")
   done
-  # Prefer newest first among nvm installs by sorting the whole list by version.
-  for c in $(for c in "${candidates[@]}"; do v="$("$c" -v 2>/dev/null)" && echo "${v#v} $c"; done | sort -rV | awk '{print $2}'); do
-    v="$("$c" -v 2>/dev/null)" || continue
-    if rea_node_ok "$v"; then echo "$c"; return 0; fi
-  done
+  local line
+  while IFS= read -r line; do
+    c="${line#*$'\t'}"
+    v="${line%%$'\t'*}"
+    if rea_node_ok "$v"; then printf '%s\n' "$c"; return 0; fi
+  done < <(for c in "${candidates[@]}"; do v="$("$c" -v 2>/dev/null)" && printf '%s\t%s\n' "${v#v}" "$c"; done | sort -t$'\t' -k1,1 -rV)
   return 1
 }
 
